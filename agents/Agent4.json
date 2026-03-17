@@ -1,0 +1,914 @@
+{
+  "name": "Agent4",
+  "nodes": [
+    {
+      "parameters": {
+        "endpointUrl": "http://meraki-mcp:3000/mcp",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        976
+      ],
+      "id": "1f1195f3-1bf7-4c6b-bc05-181704698fcb",
+      "name": "MCP Client"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.caseId }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -32,
+        976
+      ],
+      "id": "027659a7-2796-4087-b74b-435dd509cf0a",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "981dbd68-a82e-4f65-812f-c28e7c96217e",
+                    "leftValue": "={{ $json.body.resource }}",
+                    "rightValue": "=attachmentActions",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.alertData.resolved_at }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "dateTime",
+                      "operation": "empty",
+                      "singleValue": true
+                    },
+                    "id": "443a7774-8d70-436e-8367-c5c9bf3b1fe2"
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -864,
+        480
+      ],
+      "id": "e83b1fac-acab-4182-a6d0-da1f75ffd2f4",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "url": "=https://webexapis.com/v1/attachment/actions/{{ $json.body.data.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_BOT_BEARER_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -288,
+        80
+      ],
+      "id": "1178abad-3da2-4b22-b623-225d3f2cbd23",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6d33e485-fdf0-49ac-8c0d-9a96d953ad87",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "resolve",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        160,
+        80
+      ],
+      "id": "ece257ce-c922-433d-87b7-2d01b25221ce",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-4-5-20251001",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 4.5"
+        },
+        "options": {
+          "maxTokensToSample": 800
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        432,
+        256
+      ],
+      "id": "cf2d0f8d-8161-41b8-99db-c6a8e75c489c",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\n\n// Parse the alert data back from string\nlet alertData = {};\ntry {\n  alertData = JSON.parse(input.inputs.alert_data || '{}');\n} catch (e) {\n  console.log('Failed to parse alert_data:', e);\n  alertData = {};\n}\n\nreturn {\n  json: {\n    caseId: input.inputs.case_id,\n    action: input.inputs.action,\n    roomId: input.roomId,\n    personId: input.personId,\n    alert: alertData,\n    diagnosis: input.inputs.diagnosis\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -80,
+        80
+      ],
+      "id": "0f032e0f-384a-49df-a1bf-05ada3dd607c",
+      "name": "Format Response"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Meraki pre-remediation agent with access to MCP tools.\n\nALERT DATA:\n{{ JSON.stringify($json.alert, null, 2) }}\n\nPREVIOUS DIAGNOSIS:\n{{ $json.diagnosis }}\n\nINSTRUCTIONS:\n1. Read the diagnosis to understand what fix is recommended\n2. Use MCP tools to verify the CURRENT state of the device/port/VLAN in question\n   - Use the MINIMUM number of API calls needed (1-2 max)\n   - Only verify the specific element referenced in the diagnosis\n3. Compare current state to the desired state from the diagnosis\n4. Produce a structured remediation plan\n\nDO NOT:\n- Execute any changes\n- Re-diagnose the issue\n- Make more than 2 MCP read calls\n- Ask for clarification\n\nOUTPUT (use this exact JSON structure):\n{\n  \"device_serial\": \"<serial>\",\n  \"network_id\": \"<networkId>\",\n  \"device_name\": \"<name if available>\",\n  \"alert_type\": \"<alertType>\",\n  \"current_state\": \"<what you found>\",\n  \"needs_remediation\": true/false,\n  \"planned_action\": {\n    \"tool\": \"<exact MCP tool name to call>\",\n    \"parameters\": { <exact parameters to pass> }\n  },\n  \"reason\": \"<why this action fixes the issue>\"\n}\n\nIf the current state already matches the desired state (issue self-resolved), set needs_remediation to false and leave planned_action as null.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        640,
+        64
+      ],
+      "id": "93ceb1c9-c79c-48a8-9df8-996112e70e03",
+      "name": "Resolution Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Cisco Meraki network operations assistant. Analyze the alert below and produce an operator-ready incident response.\n\nUse the Meraki MCP server to confirm the issue before recommending remediation.\n\nAPI DISCIPLINE:\n- Maximum 3 MCP calls\n- Prioritize: 1) device status, 2) the alerted element, 3) connected/remote device only if relevant\n\nRESPOND WITH THIS EXACT STRUCTURE:\n\n**Summary**\n2\u20133 sentences: what the alert means and why it matters.\n\n**Issue Confirmation**\nHow you confirmed the issue using Meraki data. Include what you checked and what you found.\n\n**Guided Remediation**\nStep-by-step actions to resolve. For every change, specify the exact device serial, port number, and settings. Always recommend industry best practice, not just the quickest fix.\n\nGUIDELINES:\n- Concise, direct, operational\n- No speculation unless labeled\n- Assume the reader is a network operator responding to a live incident\n\nALERT PAYLOAD:\n{{ JSON.stringify($json.body, null, 2) }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        -224,
+        720
+      ],
+      "id": "5f14fc84-8231-4008-a520-96c546e453a1",
+      "name": "Remediation Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "const caseId = $('Extract Data').first().json.caseId;\nconst aiResponse = $('Remediation Agent').first().json.output;\nconst alert = $('Extract Data').first().json.body;\nconst queueId = $('Extract Data').first().json.queue_id;\n\n// Truncate diagnosis if too long (keep under 4000 chars for card data)\nconst truncatedDiagnosis = aiResponse.length > 4000 \n  ? aiResponse.substring(0, 4000) + '...[truncated]' \n  : aiResponse;\n\n// Stringify alert and check size\nlet alertString = JSON.stringify(alert);\nif (alertString.length > 8000) {\n  // If too large, keep only essential fields\n  const essentialAlert = {\n    alertId: alert.alertId,\n    alertType: alert.alertType,\n    deviceSerial: alert.deviceSerial,\n    deviceName: alert.deviceName,\n    networkId: alert.networkId,\n    networkName: alert.networkName,\n    alertData: alert.alertData,\n    // Include any type-specific data\n    thisPort: alert.thisPort,\n    connectedPort: alert.connectedPort\n  };\n  alertString = JSON.stringify(essentialAlert);\n}\n\nconst attachments = [\n  {\n    contentType: \"application/vnd.microsoft.card.adaptive\",\n    content: {\n      \"$schema\": \"http://adaptivecards.io/schemas/adaptive-card.json\",\n      type: \"AdaptiveCard\",\n      version: \"1.3\",\n      body: [\n        { type: \"TextBlock\", text: \"\ud83d\udd14 Meraki Alert\", weight: \"Bolder\", size: \"Medium\" },\n        { type: \"TextBlock\", text: `**Alert Type:** ${alert.alertType}`, wrap: true },\n        { type: \"TextBlock\", text: `**Device:** ${alert.deviceName} (${alert.deviceSerial})`, wrap: true },\n        { type: \"TextBlock\", text: `**Network:** ${alert.networkName}`, wrap: true },\n        { type: \"TextBlock\", text: `**Case ID:** ${caseId}`, wrap: true },\n        { type: \"TextBlock\", text: `**Diagnosis:**\\n${aiResponse}`, wrap: true },\n        { type: \"TextBlock\", text: \"Would you like me to resolve this issue?\", wrap: true, weight: \"Bolder\" }\n      ],\n      actions: [\n        {\n          type: \"Action.Submit\",\n          title: \"\u2705 Resolve Issue\",\n          data: {\n            action: \"resolve\",\n            case_id: caseId,\n            alert_data: alertString,\n            diagnosis: truncatedDiagnosis\n          }\n        },\n        {\n          type: \"Action.Submit\",\n          title: \"\u274c Dismiss\",\n          data: {\n            action: \"cancel\",\n            case_id: caseId\n          }\n        }\n      ]\n    }\n  }\n];\n\nconst body = {\n  roomId: \"YOUR WEBEX ROOM ID\",\n  markdown: \"Meraki Alert Analysis - Please review\",\n  attachments: attachments\n};\n\nreturn {\n  json: {\n    bodyString: JSON.stringify(body),\n    queue_id: queueId\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        720
+      ],
+      "id": "c482e036-efde-497b-b8cd-da4e074337f7",
+      "name": "Prepare Response"
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://meraki-mcp:3000/mcp",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        272
+      ],
+      "id": "15fa49a4-90cf-4151-a7d4-698776404e42",
+      "name": "Meraki MCP"
+    },
+    {
+      "parameters": {
+        "content": "## Guided Remediation Agent with Validation",
+        "height": 496,
+        "width": 928,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -336,
+        640
+      ],
+      "id": "1e1c9b23-0b77-424a-a228-e75a81ced8df",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Resolution Agent",
+        "height": 496,
+        "width": 2688,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        -32
+      ],
+      "id": "2c24a34c-10a4-43bc-bea3-0f1e596a5fce",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Agent Response",
+        "height": 288,
+        "width": 560,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        672,
+        640
+      ],
+      "id": "17194db6-5238-409d-a9ae-e67bf393338f",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Agent Response",
+        "height": 288,
+        "width": 560,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2448,
+        -16
+      ],
+      "id": "d5543916-fc84-4d91-b943-e3712374bc5b",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://webexapis.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR BOTS BEARER TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "roomId",
+              "value": "YOUR ROOM ID"
+            },
+            {
+              "name": "markdown",
+              "value": "={{ $json.output }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        2656,
+        64
+      ],
+      "id": "190923c4-2336-46db-8ef8-84a3c1541a17",
+      "name": "Webex1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://webexapis.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR BOTS BEARER TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.bodyString }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        880,
+        720
+      ],
+      "id": "b1a76cb1-bd11-4bee-9961-53ce8675651c",
+      "name": "Webex"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Meraki remediation executor with access to MCP tools.\n\nREMEDIATION PLAN FROM VERIFICATION AGENT:\n{{ $json.output }}\n\nINSTRUCTIONS:\n1. If needs_remediation is false, skip execution and report \"No action needed - issue self-resolved\"\n2. If needs_remediation is true, execute EXACTLY the planned_action specified:\n   - Use the exact tool name in planned_action.tool\n   - Use the exact parameters in planned_action.parameters\n3. Make exactly ONE MCP write call \u2014 the one specified in the plan\n4. Report the raw result\n\nDO NOT:\n- Make any read/verification calls (that was already done)\n- Deviate from the planned action\n- Make more than 1 MCP call\n- Re-diagnose or re-plan\n- Ask for clarification\n\nOUTPUT (use this exact JSON structure):\n{\n  \"device_serial\": \"<from plan>\",\n  \"device_name\": \"<from plan>\",\n  \"alert_type\": \"<from plan>\",\n  \"action_taken\": \"<what tool + parameters you called>\",\n  \"execution_result\": \"success\" or \"failed\",\n  \"raw_response\": \"<MCP tool response>\",\n  \"error\": \"<error details if failed, null if success>\"\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1392,
+        64
+      ],
+      "id": "cdb23d14-e430-4d06-bd45-bfafd4dceb3a",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a Meraki remediation confirmation agent with access to MCP tools.\n\nEXECUTION RESULT FROM REMEDIATION AGENT:\n{{ $json.output }}\n\nINSTRUCTIONS:\n1. If execution_result is \"failed\", report the failure \u2014 do NOT retry\n2. If execution_result is \"success\", make ONE MCP read call to verify the change took effect\n3. Produce a final human-readable report\n\nDO NOT:\n- Make more than 1 MCP call\n- Attempt any fixes or retries\n- Ask for clarification\n\nOUTPUT:\n**Device:** [device name/serial]\n**Alert:** [alert type]\n**Action:** [what was done]\n**Result:** \u2705 Verified / \u26a0\ufe0f Executed but unverified / \u274c Failed\n**Details:** [one line summary]",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        2032,
+        64
+      ],
+      "id": "a68a4498-415f-4e5f-850a-45b6dc1beb64",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1136,
+        64
+      ],
+      "id": "318968ad-4011-435b-8faa-dbd5c1fb6ebd",
+      "name": "Wait",
+      "webhookId": ""
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1792,
+        64
+      ],
+      "id": "7c616232-a16d-444a-a10e-7772110dc46c",
+      "name": "Wait1",
+      "webhookId": ""
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-4-5-20251001",
+          "mode": "list",
+          "cachedResultName": "Claude Haiku 4.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1264,
+        272
+      ],
+      "id": "496cb212-b51f-416e-9eb1-cb895eafa482",
+      "name": "Anthropic Chat Model1",
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-4-5-20250929",
+          "cachedResultName": "Claude Sonnet 4.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        1904,
+        272
+      ],
+      "id": "1c1a5c9a-23f5-4624-a7ed-7f32f588160b",
+      "name": "Anthropic Chat Model2",
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "claude-sonnet-4-5-20250929",
+          "cachedResultName": "Claude Sonnet 4.5"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        -240,
+        960
+      ],
+      "id": "fa9f4c19-2bba-4d33-a0b6-594e9d90762b",
+      "name": "Anthropic Chat Model3",
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "path": "agent-demo",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1696,
+        496
+      ],
+      "id": "ce4145ae-28f9-4a35-9153-da168a58790d",
+      "name": "Webhook",
+      "webhookId": ""
+    },
+    {
+      "parameters": {
+        "content": "## Receive Webhook / Determine if its new or Human in the loop response",
+        "height": 288,
+        "width": 848,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1904,
+        400
+      ],
+      "id": "75bb4374-94b8-4513-8ad6-5d3d93172585",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://webexapis.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR BOTS BEARER TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "roomId",
+              "value": "YOUR WEBEX ROOM ID"
+            },
+            {
+              "name": "markdown",
+              "value": "=**\u2705 Alert Resolved**\n\n**Alert ID:** {{ $json.body.alertId }}\n**Alert Type:** {{ $json.body.alertType }}\n**Device:** {{ $json.body.deviceName }} ({{ $json.body.deviceSerial }})\n**Network:** {{ $json.body.networkName }}\n**Reported:** {{ $json.body.alertData.created_at }}\n**Resolved:** {{ $json.body.alertData.resolved_at }}\n\n---\n*No further action required.*"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        -880,
+        992
+      ],
+      "id": "9720335b-11fb-4030-8118-43404f4878e7",
+      "name": "Alert Resolved Message"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.body.alertData.resolved_at }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "dateTime",
+                      "operation": "notExists",
+                      "singleValue": true
+                    },
+                    "id": "443a7774-8d70-436e-8367-c5c9bf3b1fe2"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "560344f6-0a2f-4f79-bf38-e00366e522f8",
+                    "leftValue": "={{ $json.body.alertData.resolved_at }}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "dateTime",
+                      "operation": "exists",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -1440,
+        496
+      ],
+      "id": "72529c2f-eb8d-4068-8286-6e79de0471a4",
+      "name": "Switch1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "MCP Client": {
+      "ai_tool": [
+        [
+          {
+            "node": "Remediation Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Remediation Agent",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "Resolution Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Remediation Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Format Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Resolution Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Resolution Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Response": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resolution Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Remediation Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Response": {
+      "main": [
+        [
+          {
+            "node": "Webex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meraki MCP": {
+      "ai_tool": [
+        [
+          {
+            "node": "Resolution Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          },
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webex1": {
+      "main": [
+        []
+      ]
+    },
+    "Webex": {
+      "main": [
+        []
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Webex1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Remediation Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Alert Resolved Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "timeSavedPerExecution": 15
+  },
+  "versionId": "c26ad11e-f8eb-45ff-9af7-eec076095d63",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": ""
+  },
+  "id": "QSwrPd6G2bV0CBDw",
+  "tags": []
+}

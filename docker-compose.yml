@@ -1,0 +1,52 @@
+services:
+  # ============================================
+  # n8n
+  # ============================================
+  n8n:
+    image: n8nio/n8n:latest
+    container_name: n8n
+    restart: always
+    environment:
+      - N8N_HOST=YOURDOMAIN
+      - N8N_PROTOCOL=https
+      - WEBHOOK_URL=https://YOURDOMAIN/
+      - N8N_SECURE_COOKIE=true
+      - N8N_PROXY_HOPS=2
+      - TZ=America/Vancouver
+    volumes:
+      - ./data:/home/node/.n8n
+      - ./files:/files
+    networks:
+      - n8n_network
+
+  # ============================================
+  # Cloudflare Tunnel
+  # ============================================
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    restart: always
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    networks:
+      - n8n_network
+
+  # ============================================
+  # Meraki MCP Server (internal only)
+  # ============================================
+  meraki-mcp:
+    build:
+      context: ./meraki-mcp
+      dockerfile: Dockerfile
+    container_name: meraki-mcp
+    restart: always
+    environment:
+      - MERAKI_API_KEY=${MERAKI_API_KEY}
+      - MERAKI_ORG_ID=${MERAKI_ORG_ID:-}
+    networks:
+      - n8n_network
+    # No ports exposed - only accessible via internal network
+    # n8n connects to: http://meraki-mcp:3000/mcp
+
+networks:
+  n8n_network:
+    driver: bridge
